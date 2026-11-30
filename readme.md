@@ -14,7 +14,7 @@ A Slack bot that monitors repositories for new releases and posts updates to you
 | `/releases add github owner/repo [mode]` | Subscribe this channel to a repository |
 | `/releases remove github owner/repo` | Unsubscribe this channel |
 | `/releases modify mode github owner/repo <mode>` | Change the notification mode of an existing subscription |
-| `/releases list` | Show all subscriptions in this channel |
+| `/releases list` | Show all subscriptions in this channel, up to 300; a larger list gets an error reply |
 
 ### Notification modes
 
