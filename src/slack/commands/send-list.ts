@@ -1,6 +1,8 @@
-import { MAX_MESSAGES_PER_COMMAND } from '@bot/blocks/list'
 import type { CommandContext } from './index'
 import type { KnownBlock } from '@slack/types'
+
+// Slack accepts at most 5 replies to one command through its response_url: https://docs.slack.dev/interactivity/handling-user-interaction
+const MAX_MESSAGES_PER_COMMAND = 5
 
 // Sends each message of the list as its own reply, or one error reply when Slack does not accept that many replies.
 export async function sendListMessages(
