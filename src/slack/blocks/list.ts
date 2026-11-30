@@ -4,11 +4,8 @@ import type { KnownBlock, RichTextBlock, RichTextSection } from '@slack/types'
 // Slack rejects a message with more blocks than this with `invalid_blocks`.
 const MAX_BLOCKS_PER_MESSAGE = 50
 
-// Keeps each message far below Slack's limit of about 40,000 characters.
-export const MAX_SUBSCRIPTIONS_PER_MESSAGE = 200
-
-// Slack accepts at most 5 replies to one command through its response_url.
-export const MAX_MESSAGES_PER_COMMAND = 5
+// Slack rejects a message with rich text blocks above about 13,200 characters with `msg_blocks_too_long` (undocumented, see https://github.com/slackapi/bolt-js/issues/2509). A row is about 95 characters with its URL, so 60 rows stay well below.
+export const MAX_SUBSCRIPTIONS_PER_MESSAGE = 60
 
 const MODE_HEADINGS: Record<NotificationMode, string> = {
   immediately: 'All releases immediately',
