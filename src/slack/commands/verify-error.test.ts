@@ -47,6 +47,20 @@ describe('formatVerifyError', () => {
     expect(text).toBe('GitHub rate limit reached, please try again later.')
   })
 
+  test('unexpected-response points to bot protection', () => {
+    const text = formatVerifyError(
+      new ForgeError('unexpected-response', 200, 'not JSON'),
+      'Forgejo',
+      'owner',
+      'repo',
+    )
+
+    expect(text).toBe(
+      'Forgejo did not return an API response for `owner/repo`.\n' +
+        'Bot protection in front of the forge may be blocking the Release Monitor. Ask an admin to check.',
+    )
+  })
+
   test('not-found and unexpected errors keep the original message', () => {
     const expected =
       'Repository `owner/repo` not found or not accessible on GitHub.'

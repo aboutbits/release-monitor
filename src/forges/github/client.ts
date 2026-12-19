@@ -1,3 +1,4 @@
+import { createForgeClient } from '@forges/client'
 import { ForgeError, type ForgeErrorKind } from '@forges/types'
 
 const BASE = 'https://api.github.com'
@@ -48,23 +49,19 @@ function tokenPolicyHint(res: Response, path: string): string | undefined {
   return `If \`${owner}\` is an organization, also check its personal access token policy: https://github.com/organizations/${owner}/settings/personal-access-tokens`
 }
 
-export async function githubFetch(
-  path: string,
-  extraHeaders: Record<string, string> = {},
-): Promise<Response> {
-  const res = await fetch(`${BASE}${path}`, {
-    headers: { ...defaultHeaders, ...extraHeaders },
-  })
-
-  if (res.ok || res.status === 304) {
-    return res
-  }
-
+async function toError(res: Response, path: string): Promise<ForgeError> {
   const reason = await readErrorMessage(res)
-  throw new ForgeError(
+  return new ForgeError(
     errorKind(res),
     res.status,
     `GitHub API error ${res.status} for ${path}${reason ? `: ${reason}` : ''}`,
     { forgeMessage: reason, hint: tokenPolicyHint(res, path) },
   )
 }
+
+export const githubFetch = createForgeClient({
+  displayName: 'GitHub',
+  apiBase: BASE,
+  headers: defaultHeaders,
+  toError,
+})

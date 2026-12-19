@@ -20,6 +20,11 @@ export function formatVerifyError(
     }
     case 'rate-limited':
       return `${forgeDisplayName} rate limit reached, please try again later.`
+    case 'unexpected-response':
+      return (
+        `${forgeDisplayName} did not return an API response for \`${owner}/${name}\`.\n` +
+        'Bot protection in front of the forge may be blocking the Release Monitor. Ask an admin to check.'
+      )
     case 'not-found':
     case 'unknown':
       return `Repository \`${owner}/${name}\` not found or not accessible on ${forgeDisplayName}.`

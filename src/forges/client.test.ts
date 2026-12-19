@@ -1,0 +1,171 @@
+import { afterEach, describe, expect, spyOn, test } from 'bun:test'
+import { homepage, version } from '../../package.json'
+import { USER_AGENT, createForgeClient } from './client'
+import { ForgeError } from './types'
+
+const fetchSpy = spyOn(globalThis, 'fetch')
+
+afterEach(() => {
+  fetchSpy.mockReset()
+})
+
+const client = createForgeClient({
+  displayName: 'Example',
+  apiBase: 'https://forge.example.com/api/v1',
+  headers: { Authorization: 'token secret', Accept: 'application/json' },
+  toError: (res, path) =>
+    Promise.resolve(
+      new ForgeError('not-found', res.status, `mapped error for ${path}`),
+    ),
+})
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json;charset=utf-8' },
+  })
+}
+
+function requestInit(call: number): RequestInit {
+  return fetchSpy.mock.calls[call]?.[1] ?? {}
+}
+
+async function catchForgeError(promise: Promise<unknown>): Promise<ForgeError> {
+  const err = await promise.catch((e: unknown) => e)
+  expect(err).toBeInstanceOf(ForgeError)
+  return err as ForgeError
+}
+
+describe('createForgeClient - request', () => {
+  test('requests the path below the API base', async () => {
+    fetchSpy.mockResolvedValueOnce(jsonResponse([]))
+
+    await client('/repos/owner/repo/releases?limit=10')
+
+    expect(fetchSpy.mock.calls[0]?.[0]).toBe(
+      'https://forge.example.com/api/v1/repos/owner/repo/releases?limit=10',
+    )
+  })
+
+  test('sends the forge headers, the extra headers and a timeout signal', async () => {
+    fetchSpy.mockResolvedValueOnce(jsonResponse([]))
+
+    await client('/repos/owner/repo', { 'If-None-Match': 'W/"abc"' })
+
+    const init = requestInit(0)
+    expect(init.headers).toEqual({
+      Authorization: 'token secret',
+      Accept: 'application/json',
+      'If-None-Match': 'W/"abc"',
+      'User-Agent': USER_AGENT,
+    })
+    expect(init.signal).toBeInstanceOf(AbortSignal)
+  })
+
+  test('identifies the bot with its version and repository, not as a browser', async () => {
+    fetchSpy.mockResolvedValueOnce(jsonResponse([]))
+
+    // A caller must not be able to replace the User-Agent.
+    await client('/repos/owner/repo', { 'User-Agent': 'Mozilla/5.0' })
+
+    const headers = requestInit(0).headers as Record<string, string>
+    expect(headers['User-Agent']).toBe(
+      `release-monitor/${version} (+${homepage})`,
+    )
+    expect(homepage).toBe('https://github.com/aboutbits/release-monitor')
+  })
+})
+
+describe('createForgeClient - response', () => {
+  test('returns a JSON response', async () => {
+    fetchSpy.mockResolvedValueOnce(jsonResponse([{ id: 1 }]))
+
+    const res = await client('/repos/owner/repo/releases')
+
+    expect(await res.json()).toEqual([{ id: 1 }])
+  })
+
+  test('accepts JSON media types with a suffix', async () => {
+    fetchSpy.mockResolvedValueOnce(
+      new Response('{}', {
+        headers: { 'content-type': 'application/vnd.github+json' },
+      }),
+    )
+
+    const res = await client('/repos/owner/repo')
+
+    expect(res.status).toBe(200)
+  })
+
+  test('returns 304 and 204 responses, which have no body', async () => {
+    fetchSpy.mockResolvedValueOnce(new Response(null, { status: 304 }))
+    fetchSpy.mockResolvedValueOnce(new Response(null, { status: 204 }))
+
+    expect((await client('/a')).status).toBe(304)
+    expect((await client('/b')).status).toBe(204)
+  })
+
+  test('throws the error of the forge for an error response', async () => {
+    fetchSpy.mockResolvedValueOnce(jsonResponse({ message: 'gone' }, 404))
+
+    const err = await catchForgeError(client('/repos/owner/missing'))
+
+    expect(err.kind).toBe('not-found')
+    expect(err.status).toBe(404)
+    expect(err.message).toBe('mapped error for /repos/owner/missing')
+  })
+
+  test('throws unexpected-response for a bot protection page with status 200', async () => {
+    fetchSpy.mockResolvedValueOnce(
+      new Response(
+        '<!doctype html><html><head><title>Making sure you&#39;re not a bot!</title></head></html>',
+        {
+          status: 200,
+          headers: { 'content-type': 'text/html; charset=utf-8' },
+        },
+      ),
+    )
+
+    const err = await catchForgeError(client('/repos/owner/repo/releases'))
+
+    expect(err.kind).toBe('unexpected-response')
+    expect(err.status).toBe(200)
+    expect(err.message).toBe(
+      'Example API returned a response that is not JSON for /repos/owner/repo/releases',
+    )
+  })
+
+  test('throws unexpected-response when a 200 response has no content type', async () => {
+    fetchSpy.mockResolvedValueOnce(new Response(null, { status: 200 }))
+
+    const err = await catchForgeError(client('/repos/owner/repo'))
+
+    expect(err.kind).toBe('unexpected-response')
+  })
+})
+
+describe('createForgeClient - failures without a response', () => {
+  test('throws a ForgeError when the request times out', async () => {
+    fetchSpy.mockRejectedValueOnce(
+      new DOMException('The operation timed out.', 'TimeoutError'),
+    )
+
+    const err = await catchForgeError(client('/repos/owner/repo'))
+
+    expect(err.kind).toBe('unknown')
+    expect(err.message).toBe(
+      'Example API request timed out after 30 s for /repos/owner/repo',
+    )
+  })
+
+  test('passes other network errors on unchanged', async () => {
+    const networkError = new TypeError('fetch failed')
+    fetchSpy.mockRejectedValueOnce(networkError)
+
+    const err: unknown = await client('/repos/owner/repo').catch(
+      (e: unknown) => e,
+    )
+
+    expect(err).toBe(networkError)
+  })
+})

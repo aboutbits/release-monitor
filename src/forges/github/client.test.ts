@@ -40,7 +40,12 @@ async function catchForgeError(promise: Promise<unknown>): Promise<ForgeError> {
 
 describe('githubFetch - success', () => {
   test('returns 200 responses from the authenticated request', async () => {
-    fetchSpy.mockResolvedValueOnce(new Response('{}', { status: 200 }))
+    fetchSpy.mockResolvedValueOnce(
+      new Response('{}', {
+        status: 200,
+        headers: { 'content-type': 'application/json; charset=utf-8' },
+      }),
+    )
 
     const res = await githubFetch('/repos/owner/repo')
 

@@ -31,7 +31,12 @@ export type PollResult = {
 }
 
 export type ForgeErrorKind =
-  'not-found' | 'token-rejected' | 'rate-limited' | 'unknown'
+  | 'not-found'
+  | 'token-rejected'
+  | 'rate-limited'
+  /** The forge answered with something that is not an API response, e.g. a bot protection page. */
+  | 'unexpected-response'
+  | 'unknown'
 
 /** Thrown by forge implementations so callers can react without knowing the forge. */
 export class ForgeError extends Error {
