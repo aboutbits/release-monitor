@@ -88,6 +88,14 @@ describe('createForgeClient - request', () => {
 
     expect(requestHeaders(0).get('User-Agent')).toBe(USER_AGENT)
   })
+
+  test('replaces a User-Agent of a caller that is not a valid header value', async () => {
+    fetchSpy.mockResolvedValueOnce(jsonResponse([]))
+
+    await client('/repos/owner/repo', { 'User-Agent': 'broken\nvalue' })
+
+    expect(requestHeaders(0).get('User-Agent')).toBe(USER_AGENT)
+  })
 })
 
 describe('createForgeClient - response', () => {

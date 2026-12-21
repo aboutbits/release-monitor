@@ -48,7 +48,13 @@ export function createForgeClient(options: ForgeClientOptions): ForgeClient {
   return async (path, extraHeaders = {}) => {
     let res: Response
     try {
-      const requestHeaders = new Headers({ ...headers, ...extraHeaders })
+      // Drop a caller's User-Agent in any spelling before `Headers` validates
+      // the values, so that it can neither be sent nor fail the request.
+      const requestHeaders = new Headers(
+        Object.entries({ ...headers, ...extraHeaders }).filter(
+          ([name]) => name.toLowerCase() !== 'user-agent',
+        ),
+      )
       requestHeaders.set('User-Agent', USER_AGENT)
       res = await fetch(`${apiBase}${path}`, {
         headers: requestHeaders,
