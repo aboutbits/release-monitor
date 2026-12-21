@@ -74,4 +74,6 @@ Once running, invite the bot to a Slack channel with `/invite @Release Monitor` 
 
 **Socket Mode means no ingress rules.** The app connects outbound to Slack, you do not need to expose any port or configure a reverse proxy.
 
+**Bot protection.** The Release Monitor identifies itself to a forge with the user agent `release-monitor/<version> (+https://github.com/aboutbits/release-monitor)` and never as a browser. Bot protection in front of a forge, such as Anubis, usually lets such a client through. If it still answers with a challenge page and status 200, `/releases add` reports that the forge did not return an API response. A token does not help in that case: the admin of the forge has to allow the API path or the user agent.
+
 **Rate limits.** The GitHub token is used for polling; keep `POLL_CRON` at one hour or longer to stay well within GitHub's REST API rate limits (5 000 requests/hour for authenticated requests). With many subscribed repos you may need to increase the interval.

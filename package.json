@@ -4,6 +4,7 @@
   "module": "src/index.ts",
   "type": "module",
   "private": true,
+  "homepage": "https://github.com/aboutbits/release-monitor",
   "scripts": {
     "dev": "bun --hot src/index.ts",
     "start": "bun src/index.ts",
