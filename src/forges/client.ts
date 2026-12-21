@@ -37,8 +37,10 @@ function isTimeout(err: unknown): boolean {
 
 /**
  * Creates the HTTP client of one forge. It returns 2xx and 304 responses and
- * throws a `ForgeError` for all other responses, for a timeout, and for a 2xx
- * response that is not JSON.
+ * throws a `ForgeError` for all other responses, for a timeout before the
+ * response arrives, and for a 2xx response that is not JSON. The 30 s limit
+ * also covers reading the body: a body read past it rejects with a
+ * `DOMException` named `TimeoutError`, not a `ForgeError`.
  */
 export function createForgeClient(options: ForgeClientOptions): ForgeClient {
   const { displayName, apiBase, headers, toError } = options
@@ -46,14 +48,16 @@ export function createForgeClient(options: ForgeClientOptions): ForgeClient {
   return async (path, extraHeaders = {}) => {
     let res: Response
     try {
+      const requestHeaders = new Headers({ ...headers, ...extraHeaders })
+      requestHeaders.set('User-Agent', USER_AGENT)
       res = await fetch(`${apiBase}${path}`, {
-        headers: { ...headers, ...extraHeaders, 'User-Agent': USER_AGENT },
+        headers: requestHeaders,
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       })
     } catch (err) {
       if (isTimeout(err)) {
         throw new ForgeError(
-          'unknown',
+          'timeout',
           0,
           `${displayName} API request timed out after ${REQUEST_TIMEOUT_MS / 1000} s for ${path}`,
         )

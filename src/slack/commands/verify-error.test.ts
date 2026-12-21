@@ -61,6 +61,17 @@ describe('formatVerifyError', () => {
     )
   })
 
+  test('timeout asks to try again later', () => {
+    const text = formatVerifyError(
+      new ForgeError('timeout', 0, 'timed out'),
+      'GitHub',
+      'owner',
+      'repo',
+    )
+
+    expect(text).toBe('GitHub did not answer in time, please try again later.')
+  })
+
   test('not-found and unexpected errors keep the original message', () => {
     const expected =
       'Repository `owner/repo` not found or not accessible on GitHub.'

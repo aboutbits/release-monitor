@@ -25,6 +25,8 @@ export function formatVerifyError(
         `${forgeDisplayName} did not return an API response for \`${owner}/${name}\`.\n` +
         'Bot protection in front of the forge may be blocking the Release Monitor. Ask an admin to check.'
       )
+    case 'timeout':
+      return `${forgeDisplayName} did not answer in time, please try again later.`
     case 'not-found':
     case 'unknown':
       return `Repository \`${owner}/${name}\` not found or not accessible on ${forgeDisplayName}.`

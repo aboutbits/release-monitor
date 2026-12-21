@@ -30,6 +30,10 @@ function requestInit(call: number): RequestInit {
   return fetchSpy.mock.calls[call]?.[1] ?? {}
 }
 
+function requestHeaders(call: number): Headers {
+  return new Headers(requestInit(call).headers)
+}
+
 async function catchForgeError(promise: Promise<unknown>): Promise<ForgeError> {
   const err = await promise.catch((e: unknown) => e)
   expect(err).toBeInstanceOf(ForgeError)
@@ -49,17 +53,20 @@ describe('createForgeClient - request', () => {
 
   test('sends the forge headers, the extra headers and a timeout signal', async () => {
     fetchSpy.mockResolvedValueOnce(jsonResponse([]))
+    const signal = new AbortController().signal
+    const timeoutSpy = spyOn(AbortSignal, 'timeout').mockReturnValueOnce(signal)
 
     await client('/repos/owner/repo', { 'If-None-Match': 'W/"abc"' })
 
-    const init = requestInit(0)
-    expect(init.headers).toEqual({
-      Authorization: 'token secret',
-      Accept: 'application/json',
-      'If-None-Match': 'W/"abc"',
-      'User-Agent': USER_AGENT,
+    expect(requestHeaders(0).toJSON()).toEqual({
+      authorization: 'token secret',
+      accept: 'application/json',
+      'if-none-match': 'W/"abc"',
+      'user-agent': USER_AGENT,
     })
-    expect(init.signal).toBeInstanceOf(AbortSignal)
+    expect(timeoutSpy).toHaveBeenCalledWith(30_000)
+    expect(requestInit(0).signal).toBe(signal)
+    timeoutSpy.mockRestore()
   })
 
   test('identifies the bot with its version and repository, not as a browser', async () => {
@@ -68,11 +75,18 @@ describe('createForgeClient - request', () => {
     // A caller must not be able to replace the User-Agent.
     await client('/repos/owner/repo', { 'User-Agent': 'Mozilla/5.0' })
 
-    const headers = requestInit(0).headers as Record<string, string>
-    expect(headers['User-Agent']).toBe(
+    expect(requestHeaders(0).get('User-Agent')).toBe(
       `release-monitor/${version} (+${homepage})`,
     )
     expect(homepage).toBe('https://github.com/aboutbits/release-monitor')
+  })
+
+  test('keeps its User-Agent when a caller sends the header in lowercase', async () => {
+    fetchSpy.mockResolvedValueOnce(jsonResponse([]))
+
+    await client('/repos/owner/repo', { 'user-agent': 'Mozilla/5.0' })
+
+    expect(requestHeaders(0).get('User-Agent')).toBe(USER_AGENT)
   })
 })
 
@@ -152,7 +166,7 @@ describe('createForgeClient - failures without a response', () => {
 
     const err = await catchForgeError(client('/repos/owner/repo'))
 
-    expect(err.kind).toBe('unknown')
+    expect(err.kind).toBe('timeout')
     expect(err.message).toBe(
       'Example API request timed out after 30 s for /repos/owner/repo',
     )

@@ -36,6 +36,8 @@ export type ForgeErrorKind =
   | 'rate-limited'
   /** The forge answered with something that is not an API response, e.g. a bot protection page. */
   | 'unexpected-response'
+  /** The forge did not answer within the time limit of a request. */
+  | 'timeout'
   | 'unknown'
 
 /** Thrown by forge implementations so callers can react without knowing the forge. */
