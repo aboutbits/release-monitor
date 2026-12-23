@@ -1,6 +1,6 @@
 # Release Monitor
 
-A Slack bot that monitors repositories for new releases and posts updates to your channels.
+A Slack bot that monitors repositories on GitHub, Forgejo and Gitea for new releases and posts updates to your channels.
 
 - **Periodic digest** - one message per channel per configured interval, grouped by repo
 - **Immediate notifications** - get notified right away for every new stable release
@@ -17,7 +17,7 @@ A Slack bot that monitors repositories for new releases and posts updates to you
 | `/releases list` | Show all subscriptions in this channel, up to 300; a larger list gets an error reply |
 | `/releases forges` | Show the configured forges and where each one points to |
 
-`<forge>` is the name of a configured forge, for example `github`. See [Forges](./installation.md#forges) for how to configure more than one.
+`<forge>` is the name of a configured forge, for example `github`, or `deuxfleurs` for a Forgejo instance configured under that name. See [Forges](./installation.md#forges) for how to configure more than one.
 
 ### Notification modes
 
