@@ -1,8 +1,10 @@
 import { App } from '@slack/bolt'
-import { requiredString } from '@utils/env.ts'
+import { parseEnv, slackEnv } from '@utils/env'
+
+const { SLACK_BOT_TOKEN, SLACK_APP_TOKEN } = parseEnv(slackEnv)
 
 export const app = new App({
-  token: requiredString('SLACK_BOT_TOKEN'),
-  appToken: requiredString('SLACK_APP_TOKEN'),
+  token: SLACK_BOT_TOKEN,
+  appToken: SLACK_APP_TOKEN,
   socketMode: true,
 })

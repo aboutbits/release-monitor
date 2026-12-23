@@ -1,15 +1,18 @@
-import { afterAll, beforeEach, describe, expect, spyOn, test } from 'bun:test'
-import * as client from './client'
+import { beforeEach, describe, expect, mock, test } from 'bun:test'
 import { pollGithubReleases } from './poller'
 import type { GithubApiRelease } from './types'
+import type { ForgeClient } from '@forges/client'
+import type { PollResult } from '@forges/types'
 
-// spyOn instead of mock.module: module mocks leak into other test files
-// (client.test.ts needs the real githubFetch), spies can be restored.
-const githubFetchMock = spyOn(client, 'githubFetch')
+const githubFetchMock = mock<ForgeClient>()
 
-afterAll(() => {
-  githubFetchMock.mockRestore()
-})
+function poll(
+  owner: string,
+  repo: string,
+  opts: { lastKnownId?: string; pollToken?: string },
+): Promise<PollResult> {
+  return pollGithubReleases(githubFetchMock, 'GitHub', owner, repo, opts)
+}
 
 function apiRelease(
   overrides: Partial<GithubApiRelease> = {},
@@ -32,7 +35,10 @@ function jsonResponse(
   body: unknown,
   headers: Record<string, string> = {},
 ): Response {
-  return new Response(JSON.stringify(body), { status: 200, headers })
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { 'content-type': 'application/json', ...headers },
+  })
 }
 
 beforeEach(() => {
@@ -43,7 +49,7 @@ describe('pollGithubReleases - 304 not modified', () => {
   test('echoes lastKnownId and pollToken', async () => {
     githubFetchMock.mockResolvedValueOnce(new Response(null, { status: 304 }))
 
-    const result = await pollGithubReleases('owner', 'repo', {
+    const result = await poll('owner', 'repo', {
       lastKnownId: '42',
       pollToken: 'W/"abc"',
     })
@@ -58,7 +64,7 @@ describe('pollGithubReleases - 304 not modified', () => {
   test('maxKnownId is null when no lastKnownId provided', async () => {
     githubFetchMock.mockResolvedValueOnce(new Response(null, { status: 304 }))
 
-    const result = await pollGithubReleases('owner', 'repo', {})
+    const result = await poll('owner', 'repo', {})
 
     expect(result.notModified).toBe(true)
     expect(result.maxKnownId).toBe(null)
@@ -67,7 +73,7 @@ describe('pollGithubReleases - 304 not modified', () => {
   test('sends If-None-Match header when pollToken provided', async () => {
     githubFetchMock.mockResolvedValueOnce(new Response(null, { status: 304 }))
 
-    await pollGithubReleases('owner', 'repo', { pollToken: 'W/"abc"' })
+    await poll('owner', 'repo', { pollToken: 'W/"abc"' })
 
     expect(githubFetchMock).toHaveBeenCalledWith(
       '/repos/owner/repo/releases?per_page=25',
@@ -78,7 +84,7 @@ describe('pollGithubReleases - 304 not modified', () => {
   test('omits If-None-Match when no pollToken', async () => {
     githubFetchMock.mockResolvedValueOnce(jsonResponse([]))
 
-    await pollGithubReleases('owner', 'repo', {})
+    await poll('owner', 'repo', {})
 
     expect(githubFetchMock).toHaveBeenCalledWith(
       '/repos/owner/repo/releases?per_page=25',
@@ -112,7 +118,7 @@ describe('pollGithubReleases - 200 first poll', () => {
       ),
     )
 
-    const result = await pollGithubReleases('owner', 'repo', {})
+    const result = await poll('owner', 'repo', {})
 
     expect(result.notModified).toBe(false)
     expect(result.releases.map((r) => r.tagName)).toEqual([
@@ -127,7 +133,7 @@ describe('pollGithubReleases - 200 first poll', () => {
   test('empty page on fresh repo returns null maxKnownId', async () => {
     githubFetchMock.mockResolvedValueOnce(jsonResponse([]))
 
-    const result = await pollGithubReleases('owner', 'repo', {})
+    const result = await poll('owner', 'repo', {})
 
     expect(result.releases).toEqual([])
     expect(result.maxKnownId).toBe(null)
@@ -149,7 +155,7 @@ describe('pollGithubReleases - 200 first poll', () => {
       ]),
     )
 
-    const result = await pollGithubReleases('owner', 'repo', {})
+    const result = await poll('owner', 'repo', {})
 
     expect(result.releases[0]).toEqual({
       id: '42',
@@ -187,7 +193,7 @@ describe('pollGithubReleases - 200 with lastKnownId', () => {
       ]),
     )
 
-    const result = await pollGithubReleases('owner', 'repo', {
+    const result = await poll('owner', 'repo', {
       lastKnownId: '42',
     })
 
@@ -207,7 +213,7 @@ describe('pollGithubReleases - 200 with lastKnownId', () => {
       ]),
     )
 
-    const result = await pollGithubReleases('owner', 'repo', {
+    const result = await poll('owner', 'repo', {
       lastKnownId: '42',
     })
 
@@ -221,7 +227,7 @@ describe('pollGithubReleases - 200 with lastKnownId', () => {
       jsonResponse([apiRelease({ id: 42, updated_at: null })]),
     )
 
-    const result = await pollGithubReleases('owner', 'repo', {
+    const result = await poll('owner', 'repo', {
       lastKnownId: '42',
     })
 
@@ -247,7 +253,7 @@ describe('pollGithubReleases - release notes edited after publish', () => {
       ),
     )
 
-    const first = await pollGithubReleases('keycloak', 'keycloak', {
+    const first = await poll('keycloak', 'keycloak', {
       lastKnownId: '400000000',
     })
 
@@ -268,7 +274,7 @@ describe('pollGithubReleases - release notes edited after publish', () => {
       ),
     )
 
-    const second = await pollGithubReleases('keycloak', 'keycloak', {
+    const second = await poll('keycloak', 'keycloak', {
       lastKnownId: first.maxKnownId ?? undefined,
       pollToken: first.pollToken,
     })
@@ -305,7 +311,7 @@ describe('pollGithubReleases - filtering', () => {
       ]),
     )
 
-    const result = await pollGithubReleases('owner', 'repo', {})
+    const result = await poll('owner', 'repo', {})
 
     expect(result.releases.map((r) => r.tagName)).toEqual(['v1.4.0'])
     expect(result.maxKnownId).toBe('10')
@@ -325,7 +331,7 @@ describe('pollGithubReleases - filtering', () => {
       ]),
     )
 
-    const result = await pollGithubReleases('owner', 'repo', {
+    const result = await poll('owner', 'repo', {
       lastKnownId: '10',
     })
 
@@ -347,7 +353,7 @@ describe('pollGithubReleases - filtering', () => {
       ]),
     )
 
-    const first = await pollGithubReleases('owner', 'repo', {})
+    const first = await poll('owner', 'repo', {})
 
     expect(first.releases.map((r) => r.tagName)).toEqual(['v1.9.0'])
     expect(first.maxKnownId).toBe('40')
@@ -363,7 +369,7 @@ describe('pollGithubReleases - filtering', () => {
       ]),
     )
 
-    const second = await pollGithubReleases('owner', 'repo', {
+    const second = await poll('owner', 'repo', {
       lastKnownId: first.maxKnownId ?? undefined,
     })
 

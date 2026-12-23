@@ -2,10 +2,14 @@ import { migrate } from 'drizzle-orm/bun-sql/migrator'
 import { app } from '@bot/app'
 import '@bot/commands/index'
 import { db } from '@db/client'
-import { DB_SCHEMA } from '@db/schema'
+import { DB_SCHEMA, repositories } from '@db/schema'
+import { initForges } from '@forges/registry'
 import { runDigestJob } from '@jobs/digest'
 import { runPollJob } from '@jobs/poll'
-import { CRON_TZ } from '@jobs/schedule'
+import { CRON_TZ, DIGEST_CRON, POLL_CRON } from '@jobs/schedule'
+
+// Before the migration, so that an invalid configuration changes nothing.
+const forges = initForges()
 
 await migrate(db, {
   migrationsFolder: './drizzle',
@@ -13,8 +17,22 @@ await migrate(db, {
 })
 console.log('Migrations applied')
 
-const POLL_CRON = process.env.POLL_CRON ?? '0 * * * *' // every hour
-const DIGEST_CRON = process.env.DIGEST_CRON ?? '30 7 * * *' // 07:30 in CRON_TZ
+console.log(
+  `Forges: ${forges.map((f) => `${f.name} (${f.type}, ${f.url}${f.authenticated ? '' : ', no token'})`).join(', ')}`,
+)
+
+// The name of a forge is its identity in the database. After a rename or a
+// removal in the environment, its repositories stay, but are not polled.
+const trackedForges = await db
+  .selectDistinct({ forge: repositories.forge })
+  .from(repositories)
+for (const { forge } of trackedForges) {
+  if (!forges.some((f) => f.name === forge)) {
+    console.warn(
+      `Forge "${forge}" has tracked repositories, but is not configured. They are not polled.`,
+    )
+  }
+}
 
 const pollCron = Bun.cron(
   POLL_CRON,

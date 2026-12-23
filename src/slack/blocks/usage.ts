@@ -1,40 +1,43 @@
-import { listForges } from '@forges/registry'
 import type { KnownBlock } from '@slack/types'
 
 type Command = {
   title: string
   description: string
-  usage: (forges: string, modes: string) => string
+  usage: string
 }
+
+const MODES = 'digest|immediately|security-only'
 
 const COMMANDS: Command[] = [
   {
     title: 'Add',
     description: 'Subscribe this channel to releases from a repository.',
-    usage: (forges, modes) => `/releases add <${forges}> owner/repo [${modes}]`,
+    usage: `/releases add <forge> owner/repo [${MODES}]`,
   },
   {
     title: 'Remove',
     description: 'Unsubscribe this channel from a repository.',
-    usage: (forges) => `/releases remove <${forges}> owner/repo`,
+    usage: '/releases remove <forge> owner/repo',
   },
   {
     title: 'List',
     description: 'List all repositories this channel is subscribed to.',
-    usage: () => `/releases list`,
+    usage: '/releases list',
   },
   {
     title: 'Modify',
     description: 'Change the notification mode for an existing subscription.',
-    usage: (forges, modes) =>
-      `/releases modify mode <${forges}> owner/repo <${modes}>`,
+    usage: `/releases modify mode <forge> owner/repo <${MODES}>`,
+  },
+  {
+    title: 'Forges',
+    description:
+      'List the forges to use as `<forge>`, and where each one points to.',
+    usage: '/releases forges',
   },
 ]
 
 export function buildUsageBlocks(preamble?: string): KnownBlock[] {
-  const forges = listForges().join('|')
-  const modes = 'digest|immediately|security-only'
-
   const blocks: KnownBlock[] = []
 
   if (preamble) {
@@ -55,7 +58,7 @@ export function buildUsageBlocks(preamble?: string): KnownBlock[] {
       type: 'section',
       text: {
         type: 'mrkdwn',
-        text: `*${cmd.title}*\n${cmd.description}\n\`${cmd.usage(forges, modes)}\``,
+        text: `*${cmd.title}*\n${cmd.description}\n\`${cmd.usage}\``,
       },
     })
   }

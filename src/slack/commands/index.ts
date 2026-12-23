@@ -1,6 +1,7 @@
 import { app } from '@bot/app'
 import { buildUsageBlocks } from '@bot/blocks/usage'
 import { handleAdd } from './add'
+import { handleForges } from './forges'
 import { handleList } from './list'
 import { handleModify } from './modify'
 import { type ParsedArgs, parseArgs } from './parse'
@@ -20,6 +21,7 @@ const handlers: Record<string, CommandHandler> = {
   remove: handleRemove,
   list: handleList,
   modify: handleModify,
+  forges: handleForges,
 }
 
 app.command('/releases', async ({ command, ack, respond }) => {

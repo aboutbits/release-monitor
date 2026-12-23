@@ -1,7 +1,8 @@
 import { db } from '@db/client'
 import { type NotificationMode, subscriptions } from '@db/schema'
-import { listForges, tryGetForge } from '@forges/registry'
+import { tryGetForge } from '@forges/registry'
 import { trackRepository } from '@forges/track'
+import { unknownForgeText } from './forge'
 import { type ParsedArgs, parseRepo } from './parse'
 import { formatVerifyError } from './verify-error'
 import type { CommandContext } from './index'
@@ -28,24 +29,22 @@ export async function handleAdd(
   args: ParsedArgs,
   ctx: CommandContext,
 ): Promise<void> {
-  const [forgeName, repoArg, modeArg] = args.positional
+  const [forgeArg, repoArg, modeArg] = args.positional
 
-  if (!forgeName || !repoArg) {
+  if (!forgeArg || !repoArg) {
     await ctx.respond(
-      `Usage: \`/releases add <${listForges().join('|')}> owner/repo [${VALID_MODES.join('|')}]\``,
+      `Usage: \`/releases add <forge> owner/repo [${VALID_MODES.join('|')}]\``,
     )
     return
   }
 
-  const forge = tryGetForge(forgeName)
+  const forge = tryGetForge(forgeArg)
   if (!forge) {
-    await ctx.respond(
-      `Unknown forge \`${forgeName}\`. Supported: ${listForges()
-        .map((f) => `\`${f}\``)
-        .join(', ')}.`,
-    )
+    await ctx.respond(unknownForgeText(forgeArg))
     return
   }
+
+  const forgeName = forge.name
 
   const parsed = parseRepo(repoArg)
   if (!parsed) {

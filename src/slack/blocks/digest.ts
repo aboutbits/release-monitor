@@ -50,7 +50,7 @@ export function buildDigestBlocks(
       (a, b) => b.publishedAt.getTime() - a.publishedAt.getTime(),
     )
 
-    const repoUrl = repo.url ?? `https://github.com/${repo.owner}/${repo.repo}`
+    const repoName = `${repo.owner}/${repo.repo}`
 
     const block: RichTextBlock = {
       type: 'rich_text',
@@ -58,12 +58,14 @@ export function buildDigestBlocks(
         {
           type: 'rich_text_section',
           elements: [
-            {
-              type: 'link',
-              url: repoUrl,
-              text: `${repo.owner}/${repo.repo}`,
-              style: { bold: true },
-            },
+            repo.url === null
+              ? { type: 'text', text: repoName, style: { bold: true } }
+              : {
+                  type: 'link',
+                  url: repo.url,
+                  text: repoName,
+                  style: { bold: true },
+                },
           ],
         },
         {

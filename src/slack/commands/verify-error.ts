@@ -18,6 +18,11 @@ export function formatVerifyError(
         `Ask an admin to update the token.${hint}`
       )
     }
+    case 'auth-required':
+      return (
+        `${forgeDisplayName} asks for a login to read \`${owner}/${name}\`, but the Release Monitor has no access token for this forge.\n` +
+        'Ask an admin to configure one.'
+      )
     case 'rate-limited':
       return `${forgeDisplayName} rate limit reached, please try again later.`
     case 'unexpected-response':

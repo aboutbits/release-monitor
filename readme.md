@@ -11,10 +11,13 @@ A Slack bot that monitors repositories for new releases and posts updates to you
 
 | Command | Description |
 |---|---|
-| `/releases add github owner/repo [mode]` | Subscribe this channel to a repository |
-| `/releases remove github owner/repo` | Unsubscribe this channel |
-| `/releases modify mode github owner/repo <mode>` | Change the notification mode of an existing subscription |
+| `/releases add <forge> owner/repo [mode]` | Subscribe this channel to a repository |
+| `/releases remove <forge> owner/repo` | Unsubscribe this channel |
+| `/releases modify mode <forge> owner/repo <mode>` | Change the notification mode of an existing subscription |
 | `/releases list` | Show all subscriptions in this channel, up to 300; a larger list gets an error reply |
+| `/releases forges` | Show the configured forges and where each one points to |
+
+`<forge>` is the name of a configured forge, for example `github`. See [Forges](./installation.md#forges) for how to configure more than one.
 
 ### Notification modes
 

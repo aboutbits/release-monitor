@@ -8,6 +8,7 @@ import {
   repositories,
   subscriptions,
 } from '@db/schema'
+import { tryGetForge } from '@forges/registry'
 
 type RepoGroup = {
   repo: typeof repositories.$inferSelect
@@ -64,7 +65,12 @@ async function sendDigestForChannel(channelId: string): Promise<void> {
     const key = `${repo.forge}/${repo.owner}/${repo.repo}`
     let entry = byRepo.get(key)
     if (!entry) {
-      entry = { repo, releases: [] }
+      // Rows from before the url column have no URL.
+      const url =
+        repo.url ??
+        tryGetForge(repo.forge)?.getRepositoryUrl(repo.owner, repo.repo) ??
+        null
+      entry = { repo: { ...repo, url }, releases: [] }
       byRepo.set(key, entry)
     }
     entry.releases.push(release)

@@ -23,7 +23,41 @@ You need to create a Slack app in your workspace:
 
 ### Forges
 
+A forge is one instance of a code hosting platform. Each forge has a name, which is what users type as `<forge>` in the commands, and `/releases forges` lists the configured ones.
+
+Every forge type has the same two variables, in two forms:
+
+| Variables | Forge | Name in the commands |
+|---|---|---|
+| `<TYPE>_URL`, `<TYPE>_TOKEN` | The default instance of the type | The type, e.g. `github` |
+| `<TYPE>_URL_<NAME>`, `<TYPE>_TOKEN_<NAME>` | An extra instance | `<NAME>` in lowercase, with dashes for underscores: `GITHUB_URL_MY_COMPANY` is `my-company` |
+
+- The URL is the web URL of the instance, e.g. `https://github.acme.com`. The API URL is derived from it.
+- The token is optional. Without one, the forge is used anonymously, and a private repository looks like one that does not exist.
+- A forge exists when its URL is set. `GITHUB_URL` defaults to `https://github.com`, so `GITHUB_TOKEN` alone configures `github`.
+- `<NAME>` is uppercase letters and digits, in groups separated by single underscores. A name can be used only once across all types.
+- The app does not start when no forge is configured, or when a variable is invalid; the error names every problem.
+
+The supported type is `github`.
+
+The name of a forge is its identity: the subscriptions are stored under it. When you rename or remove a forge, its repositories stay in the database, but are no longer polled, and `/releases list` marks them. The app also logs a warning at start.
+
 #### GitHub
+
+```sh
+# github.com, as the forge `github`
+GITHUB_TOKEN=github_pat_
+
+# A GitHub Enterprise Server next to it, as the forge `acme`
+GITHUB_URL_ACME=https://github.acme.com
+GITHUB_TOKEN_ACME=ghp_
+
+# Or: only a GitHub Enterprise Server, as the forge `github`
+# GITHUB_URL=https://github.acme.com
+# GITHUB_TOKEN=ghp_
+```
+
+The API is expected at `api.<host>` for `github.com` and for GitHub Enterprise Cloud with data residency (`*.ghe.com`), and at `<url>/api/v3` for GitHub Enterprise Server.
 
 - Create a [fine-grained personal access token](https://github.com/settings/tokens?type=beta) (or a classic token with `repo` scope for private repos, `public_repo` for public-only).
 - Required permission: **Contents: Read** (for private repos). Public-only repos work with no permissions set, the token is still recommended to avoid rate limits.
@@ -41,7 +75,7 @@ Copy [`.env.example`](./.env.example) to `.env` and fill in your values:
 ```sh
 SLACK_BOT_TOKEN=xoxb-        # Bot token from Slack
 SLACK_APP_TOKEN=xapp-        # App-level token for Socket Mode
-GITHUB_TOKEN=github_pat_     # GitHub PAT with read access
+GITHUB_TOKEN=github_pat_     # GitHub PAT with read access; see Forges above for more forges
 DATABASE_URL=postgres://user:password@localhost/releases_db
 
 # Optional

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test'
+import * as z from 'zod'
 import { homepage, version } from '../../package.json'
-import { USER_AGENT, createForgeClient } from './client'
+import { USER_AGENT, createForgeClient, readJson } from './client'
 import { ForgeError } from './types'
 
 const fetchSpy = spyOn(globalThis, 'fetch')
@@ -189,5 +190,41 @@ describe('createForgeClient - failures without a response', () => {
     )
 
     expect(err).toBe(networkError)
+  })
+})
+
+describe('readJson', () => {
+  const schema = z.array(z.object({ id: z.number(), tag_name: z.string() }))
+  const context = { displayName: 'Example', path: '/repos/owner/repo/releases' }
+
+  test('returns the body in the shape of the schema, without other fields', async () => {
+    const res = jsonResponse([{ id: 1, tag_name: 'v1', extra: true }])
+
+    expect(await readJson(res, schema, context)).toEqual([
+      { id: 1, tag_name: 'v1' },
+    ])
+  })
+
+  test('throws unexpected-response and names the field when the shape differs', async () => {
+    const res = jsonResponse([{ id: '1', tag_name: 'v1' }])
+
+    const err = await catchForgeError(readJson(res, schema, context))
+
+    expect(err.kind).toBe('unexpected-response')
+    expect(err.message).toStartWith(
+      'Example API returned an unexpected response for /repos/owner/repo/releases: 0.id: ',
+    )
+  })
+
+  test('throws unexpected-response when the body is not valid JSON', async () => {
+    const res = new Response('<html>', {
+      headers: { 'content-type': 'application/json' },
+    })
+
+    const err = await catchForgeError(readJson(res, schema, context))
+
+    expect(err.message).toBe(
+      'Example API returned an unexpected response for /repos/owner/repo/releases: the body is not valid JSON',
+    )
   })
 })

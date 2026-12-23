@@ -1,7 +1,8 @@
 import { and, eq } from 'drizzle-orm'
 import { db } from '@db/client'
 import { repositories, subscriptions } from '@db/schema'
-import { listForges, tryGetForge } from '@forges/registry'
+import { tryGetForge } from '@forges/registry'
+import { unknownForgeText } from './forge'
 import { type ParsedArgs, parseRepo } from './parse'
 import type { CommandContext } from './index'
 
@@ -9,23 +10,20 @@ export async function handleRemove(
   args: ParsedArgs,
   ctx: CommandContext,
 ): Promise<void> {
-  const [forgeName, repoArg] = args.positional
+  const [forgeArg, repoArg] = args.positional
 
-  if (!forgeName || !repoArg) {
-    await ctx.respond(
-      `Usage: \`/releases remove <${listForges().join('|')}> owner/repo\``,
-    )
+  if (!forgeArg || !repoArg) {
+    await ctx.respond('Usage: `/releases remove <forge> owner/repo`')
     return
   }
 
-  if (!tryGetForge(forgeName)) {
-    await ctx.respond(
-      `Unknown forge \`${forgeName}\`. Supported: ${listForges()
-        .map((f) => `\`${f}\``)
-        .join(', ')}.`,
-    )
+  const forge = tryGetForge(forgeArg)
+  if (!forge) {
+    await ctx.respond(unknownForgeText(forgeArg))
     return
   }
+
+  const forgeName = forge.name
 
   const parsed = parseRepo(repoArg)
   if (!parsed) {

@@ -61,6 +61,20 @@ describe('formatVerifyError', () => {
     )
   })
 
+  test('auth-required says that the forge has no token', () => {
+    const text = formatVerifyError(
+      new ForgeError('auth-required', 401, 'requires login'),
+      'GitHub `acme`',
+      'owner',
+      'repo',
+    )
+
+    expect(text).toBe(
+      'GitHub `acme` asks for a login to read `owner/repo`, but the Release Monitor has no access token for this forge.\n' +
+        'Ask an admin to configure one.',
+    )
+  })
+
   test('timeout asks to try again later', () => {
     const text = formatVerifyError(
       new ForgeError('timeout', 0, 'timed out'),

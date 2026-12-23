@@ -30,6 +30,8 @@ export type SubscriptionRow = {
   subscribedAt: Date
   subscribedBy: string
   notificationMode: string
+  /** True when the forge of the repository is no longer configured, so it is not polled. */
+  forgeMissing?: boolean
 }
 
 type Group = {
@@ -75,17 +77,28 @@ function buildSummary(rows: SubscriptionRow[], groups: Group[]): string {
 }
 
 function buildItem(r: SubscriptionRow, showForge: boolean): RichTextSection {
-  const url = r.url ?? `https://github.com/${r.owner}/${r.repo}`
   const name = `${r.owner}/${r.repo}`
 
   return {
     type: 'rich_text_section',
     elements: [
-      ...(showForge ? [{ type: 'text' as const, text: `${r.forge} ` }] : []),
-      { type: 'link', url, text: name },
+      ...(showForge || r.forgeMissing
+        ? [{ type: 'text' as const, text: `${r.forge} ` }]
+        : []),
+      r.url === null
+        ? { type: 'text', text: name }
+        : { type: 'link', url: r.url, text: name },
       { type: 'text', text: '  |  ' },
       { type: 'user', user_id: r.subscribedBy },
       { type: 'text', text: `, ${subscribedDateFmt.format(r.subscribedAt)}` },
+      ...(r.forgeMissing
+        ? [
+            {
+              type: 'text' as const,
+              text: '  |  forge not configured, no updates',
+            },
+          ]
+        : []),
     ],
   }
 }
