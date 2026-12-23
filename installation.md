@@ -38,7 +38,7 @@ Every forge type has the same two variables, in two forms:
 - `<NAME>` is uppercase letters and digits, in groups separated by single underscores. A name can be used only once across all types.
 - The app does not start when no forge is configured, or when a variable is invalid; the error names every problem.
 
-The supported type is `github`.
+The supported types are `github`, `forgejo` and `gitea`. Only `github` has a default URL: `forgejo` and `gitea` exist once their URL is set.
 
 The name of a forge is its identity: the subscriptions are stored under it. When you rename or remove a forge, its repositories stay in the database, but are no longer polled, and `/releases list` marks them. The app also logs a warning at start.
 
@@ -63,6 +63,29 @@ The API is expected at `api.<host>` for `github.com` and for GitHub Enterprise C
 - Required permission: **Contents: Read** (for private repos). Public-only repos work with no permissions set, the token is still recommended to avoid rate limits.
 - Using a dedicated machine/bot account is recommended for organisations.
 - Organisations can cap the maximum lifetime of fine-grained tokens. Keep the token's lifetime within the limit of every organisation you subscribe to, otherwise GitHub rejects it for all of that organisation's repos (public ones included). `/releases add` shows GitHub's reason when this happens.
+
+#### Forgejo and Gitea
+
+```sh
+# The Forgejo of Deuxfleurs, as the forge `deuxfleurs`
+FORGEJO_URL_DEUXFLEURS=https://git.deuxfleurs.fr
+
+# Codeberg, as the forge `codeberg`, with a token
+FORGEJO_URL_CODEBERG=https://codeberg.org
+FORGEJO_TOKEN_CODEBERG=
+
+# Your own Gitea, as the forge `gitea`
+GITEA_URL=https://git.example.com
+GITEA_TOKEN=
+```
+
+With the first one, `/releases add deuxfleurs deuxfleurs/garage` follows the releases of Garage.
+
+- Public repositories need no token. For private ones, create an access token with read access to repositories (scope `read:repository`).
+- Forgejo and Gitea serve the same API for releases, so both types work the same. Use the one that matches the instance, so that the messages name it correctly.
+- Only releases are followed. A repository that only pushes tags, without creating releases, has nothing to report.
+- A release has no edit time in this API. So the re-check for security notes that are added after publish reads every release of the last `SECURITY_RECHECK_HOURS` on each poll, instead of only the edited ones.
+- The API has no cache check for the release list, so every poll reads the first page of releases of each repository.
 
 ---
 

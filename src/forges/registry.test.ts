@@ -49,6 +49,42 @@ describe('registry', () => {
     )
   })
 
+  test('builds Forgejo and Gitea instances, which need their URL', () => {
+    const forges = initForges({
+      FORGEJO_URL_EXAMPLE: 'https://forgejo.example.com',
+      GITEA_URL: 'https://gitea.com',
+      GITEA_TOKEN: 't',
+    })
+
+    expect(
+      forges.map(({ name, type, displayName, authenticated }) => ({
+        name,
+        type,
+        displayName,
+        authenticated,
+      })),
+    ).toEqual([
+      {
+        name: 'example',
+        type: 'forgejo',
+        displayName: 'Forgejo `example`',
+        authenticated: false,
+      },
+      {
+        name: 'gitea',
+        type: 'gitea',
+        displayName: 'Gitea',
+        authenticated: true,
+      },
+    ])
+    expect(getForge('example').getRepositoryUrl('owner', 'repo')).toBe(
+      'https://forgejo.example.com/owner/repo',
+    )
+    expect(() => initForges({ FORGEJO_TOKEN: 't' })).toThrow(
+      'FORGEJO_TOKEN is set, but FORGEJO_URL is missing',
+    )
+  })
+
   test('finds a forge by the spelling of its variable', () => {
     initForges({ GITHUB_URL_MY_COMPANY: 'https://github.acme.com' })
 
