@@ -2,6 +2,7 @@ import { eq, sql } from 'drizzle-orm'
 import { buildListMessages } from '@bot/blocks/list'
 import { db } from '@db/client'
 import { repositories, subscriptions } from '@db/schema'
+import { tryGetForge } from '@forges/registry'
 import { sendListMessages } from './send-list'
 import type { CommandContext } from './index'
 import type { ParsedArgs } from './parse'
@@ -35,5 +36,15 @@ export async function handleList(
     return
   }
 
-  await sendListMessages(buildListMessages(rows), rows.length, ctx)
+  const listRows = rows.map((row) => {
+    const forge = tryGetForge(row.forge)
+
+    return {
+      ...row,
+      url: row.url ?? forge?.getRepositoryUrl(row.owner, row.repo) ?? null,
+      forgeMissing: forge === null,
+    }
+  })
+
+  await sendListMessages(buildListMessages(listRows), rows.length, ctx)
 }

@@ -1,5 +1,6 @@
 import { homepage, version } from '../../package.json'
 import { ForgeError } from './types'
+import type * as z from 'zod'
 
 /**
  * Identifies the bot to the forge. Never use a browser-like value: bot
@@ -92,4 +93,45 @@ export function createForgeClient(options: ForgeClientOptions): ForgeClient {
 
     return res
   }
+}
+
+/**
+ * Reads the JSON body of a response and checks its shape. Throws a
+ * `ForgeError` of kind `unexpected-response` when the body is not JSON or does
+ * not match `schema`, for example on a forge version with another API.
+ */
+export async function readJson<T extends z.ZodType>(
+  res: Response,
+  schema: T,
+  context: { displayName: string; path: string },
+): Promise<z.output<T>> {
+  const { displayName, path } = context
+  const fail = (reason: string) =>
+    new ForgeError(
+      'unexpected-response',
+      res.status,
+      `${displayName} API returned an unexpected response for ${path}: ${reason}`,
+    )
+
+  let body: unknown
+  try {
+    body = await res.json()
+  } catch (err) {
+    // A timeout while the body is read is not a problem of its shape.
+    if (isTimeout(err)) {
+      throw err
+    }
+
+    throw fail('the body is not valid JSON')
+  }
+
+  const result = schema.safeParse(body)
+  if (!result.success) {
+    const issue = result.error.issues[0]
+    throw fail(
+      issue ? `${issue.path.join('.')}: ${issue.message}` : 'invalid shape',
+    )
+  }
+
+  return result.data
 }

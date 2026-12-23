@@ -130,14 +130,31 @@ describe('buildListMessages', () => {
     ])
   })
 
-  test('builds the GitHub link when the repository has no url', () => {
+  test('writes the name without a link when the repository has no url', () => {
     const blocks = at(buildListMessages([row('ts-config', 'digest')]), 0)
 
     expect(firstElements(at(groups(blocks), 0))).toEqual([
+      { type: 'text', text: 'aboutbits/ts-config' },
+    ])
+  })
+
+  test('marks a repository whose forge is not configured, and names the forge', () => {
+    const blocks = at(
+      buildListMessages([row('ts-config', 'digest', { forgeMissing: true })]),
+      0,
+    )
+
+    expect(items(at(groups(blocks), 0))).toEqual([
       {
-        type: 'link',
-        url: 'https://github.com/aboutbits/ts-config',
-        text: 'aboutbits/ts-config',
+        type: 'rich_text_section',
+        elements: [
+          { type: 'text', text: 'github ' },
+          { type: 'text', text: 'aboutbits/ts-config' },
+          { type: 'text', text: '  |  ' },
+          { type: 'user', user_id: 'U123' },
+          { type: 'text', text: ', 24 Jun 2026' },
+          { type: 'text', text: '  |  forge not configured, no updates' },
+        ],
       },
     ])
   })
@@ -211,7 +228,10 @@ describe('buildListMessages', () => {
 
   test('shows a subscription with an unknown mode in a last group and counts it', () => {
     const blocks = at(
-      buildListMessages([row('a', 'digest'), row('b', 'weekly')]),
+      buildListMessages([
+        row('a', 'digest'),
+        row('b', 'weekly', { url: 'https://github.com/aboutbits/b' }),
+      ]),
       0,
     )
 

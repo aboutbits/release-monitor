@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 import { ForgeError } from '@forges/types'
-import { githubFetch } from './client'
+import { createGithubClient, githubApiBase } from './client'
 
 const LIFETIME_POLICY_MESSAGE =
   "The 'aboutbits' organization forbids access via a fine-grained personal access tokens if the token's lifetime is greater than 366 days. Please adjust your token's lifetime at the following URL: https://github.com/settings/personal-access-tokens/14948016"
@@ -22,6 +22,14 @@ function errorResponse(
 }
 
 const fetchSpy = spyOn(globalThis, 'fetch')
+
+const githubFetch = createGithubClient({
+  name: 'github',
+  type: 'github',
+  displayName: 'GitHub',
+  url: 'https://github.com',
+  token: 'github_pat_1',
+})
 
 afterEach(() => {
   fetchSpy.mockReset()
@@ -50,7 +58,10 @@ describe('githubFetch - success', () => {
 
     expect(res.status).toBe(200)
     expect(fetchSpy).toHaveBeenCalledTimes(1)
-    expect(requestHeaders(0).get('Authorization')).toStartWith('Bearer ')
+    expect(fetchSpy.mock.calls[0]?.[0]).toBe(
+      'https://api.github.com/repos/owner/repo',
+    )
+    expect(requestHeaders(0).get('Authorization')).toBe('Bearer github_pat_1')
   })
 
   test('returns 304 responses without throwing', async () => {
@@ -159,5 +170,100 @@ describe('githubFetch - other errors', () => {
 
     expect(err.kind).toBe('unknown')
     expect(err.status).toBe(502)
+  })
+})
+
+describe('githubApiBase', () => {
+  test('github.com serves the API on api.github.com', () => {
+    expect(githubApiBase('https://github.com')).toBe('https://api.github.com')
+  })
+
+  test('GitHub Enterprise Server serves it below /api/v3', () => {
+    expect(githubApiBase('https://github.acme.com')).toBe(
+      'https://github.acme.com/api/v3',
+    )
+  })
+
+  test('GitHub Enterprise Cloud with data residency serves it on the api host', () => {
+    expect(githubApiBase('https://acme.ghe.com')).toBe(
+      'https://api.acme.ghe.com',
+    )
+  })
+})
+
+describe('createGithubClient - another instance', () => {
+  const enterprise = createGithubClient({
+    name: 'acme',
+    type: 'github',
+    displayName: 'GitHub `acme`',
+    url: 'https://github.acme.com',
+    token: 'ghp_1',
+  })
+
+  test('requests the API of the instance', async () => {
+    fetchSpy.mockResolvedValueOnce(
+      new Response('{}', { headers: { 'content-type': 'application/json' } }),
+    )
+
+    await enterprise('/repos/owner/repo')
+
+    expect(fetchSpy.mock.calls[0]?.[0]).toBe(
+      'https://github.acme.com/api/v3/repos/owner/repo',
+    )
+  })
+
+  test('names the instance in errors and hints at its own token policy page', async () => {
+    fetchSpy.mockResolvedValueOnce(errorResponse(403, 'Forbidden'))
+
+    const err = await catchForgeError(enterprise('/repos/owner/repo'))
+
+    expect(err.message).toBe(
+      'GitHub `acme` API error 403 for /repos/owner/repo: Forbidden',
+    )
+    expect(err.hint).toContain(
+      'https://github.acme.com/organizations/owner/settings/personal-access-tokens',
+    )
+  })
+})
+
+describe('createGithubClient - without a token', () => {
+  const anonymous = createGithubClient({
+    name: 'acme',
+    type: 'github',
+    displayName: 'GitHub `acme`',
+    url: 'https://github.acme.com',
+  })
+
+  test('sends no Authorization header', async () => {
+    fetchSpy.mockResolvedValueOnce(
+      new Response('{}', { headers: { 'content-type': 'application/json' } }),
+    )
+
+    await anonymous('/repos/owner/repo')
+
+    expect(requestHeaders(0).has('Authorization')).toBe(false)
+  })
+
+  for (const status of [401, 403]) {
+    test(`${status}: throws auth-required, without the token policy hint`, async () => {
+      fetchSpy.mockResolvedValueOnce(errorResponse(status, 'Requires login'))
+
+      const err = await catchForgeError(anonymous('/repos/owner/repo'))
+
+      expect(err.kind).toBe('auth-required')
+      expect(err.hint).toBeUndefined()
+    })
+  }
+
+  test('403 with exhausted rate limit stays rate-limited', async () => {
+    fetchSpy.mockResolvedValueOnce(
+      errorResponse(403, 'API rate limit exceeded', {
+        'x-ratelimit-remaining': '0',
+      }),
+    )
+
+    const err = await catchForgeError(anonymous('/repos/owner/repo'))
+
+    expect(err.kind).toBe('rate-limited')
   })
 })

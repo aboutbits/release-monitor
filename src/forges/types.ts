@@ -33,6 +33,8 @@ export type PollResult = {
 export type ForgeErrorKind =
   | 'not-found'
   | 'token-rejected'
+  /** The forge asks for a login, and the instance has no token. */
+  | 'auth-required'
   | 'rate-limited'
   /** The forge answered with something that is not an API response, e.g. a bot protection page. */
   | 'unexpected-response'
@@ -63,10 +65,29 @@ export class ForgeError extends Error {
   }
 }
 
-/** Contract every forge implementation must satisfy. */
+/** One configured forge instance, as the environment describes it. */
+export type ForgeInstanceConfig = {
+  /** Name of the instance in commands and in the database, e.g. "github" or "my-company". */
+  name: string
+  /** Name of the forge type, e.g. "github". */
+  type: string
+  /** Name for messages, e.g. "GitHub", or "GitHub `my-company`" for an extra instance. */
+  displayName: string
+  /** Web URL of the instance, without a trailing slash. */
+  url: string
+  /** Without a token, the instance is used anonymously. */
+  token?: string
+}
+
+/** Contract every forge implementation must satisfy. One `Forge` is one configured instance. */
 export type Forge = {
   readonly name: string
+  readonly type: string
   readonly displayName: string
+  /** Web URL of the instance, without a trailing slash. */
+  readonly url: string
+  /** False when the instance has no token. */
+  readonly authenticated: boolean
 
   /** Returns the canonical web URL for the given repository. */
   getRepositoryUrl(owner: string, repo: string): string

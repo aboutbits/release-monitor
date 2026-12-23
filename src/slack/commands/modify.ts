@@ -1,7 +1,8 @@
 import { and, eq } from 'drizzle-orm'
 import { db } from '@db/client'
 import { type NotificationMode, repositories, subscriptions } from '@db/schema'
-import { listForges, tryGetForge } from '@forges/registry'
+import { tryGetForge } from '@forges/registry'
+import { unknownForgeText } from './forge'
 import { type ParsedArgs, parseRepo } from './parse'
 import type { CommandContext } from './index'
 
@@ -19,23 +20,22 @@ export async function handleModify(
   args: ParsedArgs,
   ctx: CommandContext,
 ): Promise<void> {
-  const [property, forgeName, repoArg, modeArg] = args.positional
+  const [property, forgeArg, repoArg, modeArg] = args.positional
 
-  if (property !== 'mode' || !forgeName || !repoArg || !modeArg) {
+  if (property !== 'mode' || !forgeArg || !repoArg || !modeArg) {
     await ctx.respond(
-      `Usage: \`/releases modify mode <${listForges().join('|')}> owner/repo <${VALID_MODES.join('|')}>\``,
+      `Usage: \`/releases modify mode <forge> owner/repo <${VALID_MODES.join('|')}>\``,
     )
     return
   }
 
-  if (!tryGetForge(forgeName)) {
-    await ctx.respond(
-      `Unknown forge \`${forgeName}\`. Supported: ${listForges()
-        .map((f) => `\`${f}\``)
-        .join(', ')}.`,
-    )
+  const forge = tryGetForge(forgeArg)
+  if (!forge) {
+    await ctx.respond(unknownForgeText(forgeArg))
     return
   }
+
+  const forgeName = forge.name
 
   const parsed = parseRepo(repoArg)
   if (!parsed) {
