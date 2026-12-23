@@ -15,12 +15,11 @@ import {
 } from '@db/schema'
 import { getForge } from '@forges/registry'
 import { isRecheckDue } from '@jobs/recheck'
+import { SECURITY_RECHECK_HOURS } from '@jobs/schedule'
 import { toDate } from '@utils/date'
-import { positiveInt } from '@utils/env'
 import type { ForgeRelease } from '@forges/types'
 
 const CHUNK_SIZE = 5
-const SECURITY_RECHECK_HOURS = positiveInt('SECURITY_RECHECK_HOURS', 72)
 const NOTES_EDITED_NOTE =
   ':pencil2: The release notes were updated after the release was published.'
 

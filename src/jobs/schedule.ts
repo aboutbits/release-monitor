@@ -1,4 +1,9 @@
-import { timeZone } from '@utils/env'
+import { jobsEnv, parseEnv } from '@utils/env'
 
-/** Time zone of the cron schedules and of the dates in the digest. */
-export const CRON_TZ = timeZone('CRON_TZ', 'UTC')
+export const {
+  POLL_CRON,
+  DIGEST_CRON,
+  /** Time zone of the cron schedules and of the dates in the digest. */
+  CRON_TZ,
+  SECURITY_RECHECK_HOURS,
+} = parseEnv(jobsEnv)
