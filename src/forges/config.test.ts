@@ -67,7 +67,7 @@ describe('loadForgeConfigs - extra instances', () => {
       load({
         GITHUB_URL_MY_COMPANY: 'https://github.acme.com',
         GITHUB_TOKEN_MY_COMPANY: 'ghp_1',
-        FORGEJO_URL_DEUXFLEURS: 'https://git.deuxfleurs.fr',
+        FORGEJO_URL_EXAMPLE: 'https://forgejo.example.com',
       }),
     ).toEqual([
       {
@@ -78,10 +78,10 @@ describe('loadForgeConfigs - extra instances', () => {
         token: 'ghp_1',
       },
       {
-        name: 'deuxfleurs',
+        name: 'example',
         type: 'forgejo',
-        displayName: 'Forgejo `deuxfleurs`',
-        url: 'https://git.deuxfleurs.fr',
+        displayName: 'Forgejo `example`',
+        url: 'https://forgejo.example.com',
       },
     ])
   })
